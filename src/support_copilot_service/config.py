@@ -1,0 +1,20 @@
+from decimal import Decimal
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class AppSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_env: Literal["local", "staging", "prod"] = "local"
+    log_level: str = "INFO"
+    refund_approval_threshold: Decimal = Decimal("1000.00")
+    llm_api_key: SecretStr
+
+
+@lru_cache
+def get_settings() -> AppSettings:
+    return AppSettings()
