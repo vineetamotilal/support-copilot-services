@@ -8,6 +8,7 @@ import pytest
 from psycopg.rows import dict_row
 from pydantic import SecretStr
 
+from support_copilot_service.clients.llm_client import OpenAICompatibleLLMClient
 from support_copilot_service.config import AppSettings
 from support_copilot_service.db import get_db_pool
 from support_copilot_service.exceptions import (
@@ -51,6 +52,10 @@ async def test_lifespan_opens_and_closes_pool(
 
     async with app.router.lifespan_context(app):
         assert get_db_pool(MagicMock(app=app)) is pool
+        http_client = app.state.llm_http_client
+        assert isinstance(app.state.llm_client, OpenAICompatibleLLMClient)
+        assert app.state.llm_client._http_client is http_client
+        assert http_client.timeout.read == settings.llm_timeout_seconds
 
     pool_factory.assert_called_once_with(
         conninfo=settings.database_url,
@@ -59,6 +64,7 @@ async def test_lifespan_opens_and_closes_pool(
     )
     pool.open.assert_awaited_once_with()
     pool.close.assert_awaited_once_with()
+    assert http_client.is_closed
     setup_logging.assert_called_once_with(settings.log_level)
 
 

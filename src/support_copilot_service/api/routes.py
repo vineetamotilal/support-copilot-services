@@ -13,7 +13,9 @@ from ..db import get_db_pool
 from ..repositories.postgres_ticket_repo import PostgresTicketRepository
 from ..repositories.ticket_repo import TicketRepository
 from ..schemas.tickets import CreateTicketRequest, TicketResponse
+from ..schemas.triage import ClassifyResponse, ExtractResponse, TriageRequest
 from ..services.ticket_service import TicketService
+from ..services.triage_service import TriageService
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -33,6 +35,13 @@ def get_ticket_service(
     return TicketService(
         ticket_repository,
         refund_approval_threshold=settings.refund_approval_threshold,
+    )
+
+
+def get_triage_service(request: Request) -> TriageService:
+    return TriageService(
+        request.app.state.llm_client,
+        model=request.app.state.settings.llm_model,
     )
 
 
@@ -72,6 +81,22 @@ async def get_ticket(
     service: Annotated[TicketService, Depends(get_ticket_service)],
 ) -> TicketResponse:
     return await service.get_ticket(ticket_id, tenant_id)
+
+
+@router.post("/classify", response_model=ClassifyResponse)
+async def classify(
+    request: TriageRequest,
+    service: Annotated[TriageService, Depends(get_triage_service)],
+) -> ClassifyResponse:
+    return await service.classify(request)
+
+
+@router.post("/extract", response_model=ExtractResponse)
+async def extract(
+    request: TriageRequest,
+    service: Annotated[TriageService, Depends(get_triage_service)],
+) -> ExtractResponse:
+    return await service.extract(request)
 
 
 async def _demo_events() -> AsyncIterator[str]:

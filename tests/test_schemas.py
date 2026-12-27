@@ -4,7 +4,11 @@ from decimal import Decimal
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from support_copilot_service.schemas.llm import TicketClassification
+from support_copilot_service.schemas.llm import (
+    LLMCallResult,
+    TicketClassification,
+    TicketExtraction,
+)
 from support_copilot_service.schemas.orders import Order
 from support_copilot_service.schemas.tickets import (
     CreateTicketRequest,
@@ -75,6 +79,82 @@ def test_ticket_classification_validates_rationale_length(rationale: str) -> Non
             confidence=0.5,
             rationale=rationale,
         )
+
+
+@pytest.mark.parametrize(
+    ("order_id", "expected"),
+    [
+        ("ord-4821", "ORD-4821"),
+        ("  ord-4821  ", "ORD-4821"),
+        ("", None),
+        ("   ", None),
+        (None, None),
+    ],
+)
+def test_ticket_extraction_normalizes_order_id(
+    order_id: str | None, expected: str | None
+) -> None:
+    extraction = TicketExtraction(order_id=order_id)
+
+    assert extraction.order_id == expected
+
+
+@pytest.mark.parametrize(
+    ("amount", "expected"),
+    [
+        ("499.50", Decimal("499.50")),
+        (499.5, Decimal("499.5")),
+    ],
+)
+def test_ticket_extraction_accepts_decimal_amounts(
+    amount: str | float, expected: Decimal
+) -> None:
+    extraction = TicketExtraction(requested_refund_amount=amount)
+
+    assert extraction.requested_refund_amount == expected
+
+
+def test_ticket_extraction_rejects_float_precision_noise() -> None:
+    with pytest.raises(ValidationError):
+        TicketExtraction(requested_refund_amount=499.5000000001)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"order_id": "BAD-1"},
+        {"requested_refund_amount": Decimal("0.00")},
+        {"currency": "CAD"},
+        {"reason": "x" * 501},
+        {"unexpected": "value"},
+    ],
+)
+def test_ticket_extraction_rejects_invalid_values(data: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        TicketExtraction.model_validate(data)
+
+
+def test_ticket_extraction_defaults_missing_fields_and_is_frozen() -> None:
+    extraction = TicketExtraction()
+
+    assert extraction.missing_fields == ()
+    with pytest.raises(ValidationError):
+        extraction.order_id = "ORD-4821"
+
+
+def test_llm_call_result_is_frozen() -> None:
+    result = LLMCallResult(
+        content="response",
+        model="test-model",
+        prompt_tokens=10,
+        completion_tokens=5,
+        total_tokens=15,
+        latency_ms=123.4,
+        attempts=1,
+    )
+
+    with pytest.raises(ValidationError):
+        result.attempts = 2
 
 
 @pytest.mark.parametrize(

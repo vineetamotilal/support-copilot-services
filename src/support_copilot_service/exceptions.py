@@ -5,6 +5,13 @@ class SupportCopilotError(Exception):
 class LLMServiceError(SupportCopilotError):
     """Base exception for language model service errors."""
 
+    def __init__(
+        self, message: str, *, attempts: int = 0, latency_ms: float = 0.0
+    ) -> None:
+        super().__init__(message)
+        self.attempts = attempts
+        self.latency_ms = latency_ms
+
 
 class LLMRateLimitError(LLMServiceError):
     pass

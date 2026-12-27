@@ -4,12 +4,14 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from uuid import uuid4
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
 from .api.routes import router
+from .clients.llm_client import OpenAICompatibleLLMClient
 from .config import AppSettings, get_settings
 from .exceptions import (
     InvalidRefundRequestError,
@@ -38,12 +40,17 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             open=False,
             kwargs={"row_factory": dict_row},
         )
-        try:
-            await pool.open()
-            app.state.db_pool = pool
-            yield
-        finally:
-            await pool.close()
+        async with httpx.AsyncClient(
+            timeout=settings.llm_timeout_seconds
+        ) as http_client:
+            app.state.llm_http_client = http_client
+            app.state.llm_client = OpenAICompatibleLLMClient(http_client, settings)
+            try:
+                await pool.open()
+                app.state.db_pool = pool
+                yield
+            finally:
+                await pool.close()
 
     app = FastAPI(lifespan=lifespan)
     app.state.settings = settings

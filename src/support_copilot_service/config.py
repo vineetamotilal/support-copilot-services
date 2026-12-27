@@ -2,7 +2,7 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,7 +17,7 @@ class AppSettings(BaseSettings):
     llm_base_url: str
     llm_model: str
     llm_timeout_seconds: float = 15.0
-    llm_max_attempts: int = 3
+    llm_max_attempts: int = Field(default=3, ge=1)
 
 
 @lru_cache

@@ -23,6 +23,15 @@ class JsonFormatter(logging.Formatter):
             "method",
             "path",
             "duration_ms",
+            "operation",
+            "model",
+            "prompt_tokens",
+            "completion_tokens",
+            "total_tokens",
+            "latency_ms",
+            "attempts",
+            "fallback_used",
+            "customer_message_length",
         ):
             value = getattr(record, key, None)
             if value is not None:
