@@ -11,6 +11,7 @@ from psycopg_pool import AsyncConnectionPool, PoolClosed
 
 from ..db import get_db_pool
 from ..repositories.postgres_ticket_repo import PostgresTicketRepository
+from ..repositories.ticket_repo import TicketRepository
 from ..schemas.tickets import CreateTicketRequest, TicketResponse
 from ..services.ticket_service import TicketService
 
@@ -18,13 +19,19 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+def get_ticket_repository(
+    pool: Annotated[AsyncConnectionPool, Depends(get_db_pool)],
+) -> TicketRepository:
+    return PostgresTicketRepository(pool)
+
+
 def get_ticket_service(
     request: Request,
-    pool: Annotated[AsyncConnectionPool, Depends(get_db_pool)],
+    ticket_repository: Annotated[TicketRepository, Depends(get_ticket_repository)],
 ) -> TicketService:
     settings = request.app.state.settings
     return TicketService(
-        PostgresTicketRepository(pool),
+        ticket_repository,
         refund_approval_threshold=settings.refund_approval_threshold,
     )
 
