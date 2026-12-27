@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
+from .api.routes import router
 from .config import AppSettings, get_settings
 from .exceptions import (
     InvalidRefundRequestError,
@@ -40,6 +41,8 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             await pool.close()
 
     app = FastAPI(lifespan=lifespan)
+    app.state.settings = settings
+    app.include_router(router)
 
     @app.exception_handler(TicketNotFoundError)
     @app.exception_handler(OrderNotFoundError)
