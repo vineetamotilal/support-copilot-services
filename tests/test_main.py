@@ -10,6 +10,12 @@ from pydantic import SecretStr
 
 from support_copilot_service.config import AppSettings
 from support_copilot_service.db import get_db_pool
+from support_copilot_service.exceptions import (
+    InvalidRefundRequestError,
+    OrderNotFoundError,
+    SupportCopilotError,
+    TicketNotFoundError,
+)
 from support_copilot_service.logging_config import JsonFormatter
 from support_copilot_service.main import create_app
 
@@ -96,3 +102,70 @@ async def test_request_middleware_generates_id_when_missing(
         response = await client.get("/missing")
 
     UUID(response.headers["X-Request-ID"])
+
+
+@pytest.mark.parametrize(
+    ("error", "status_code"),
+    [
+        (TicketNotFoundError("Ticket missing"), 404),
+        (OrderNotFoundError("Order missing"), 404),
+        (InvalidRefundRequestError("Invalid refund"), 400),
+        (SupportCopilotError("Domain failure"), 400),
+    ],
+)
+@pytest.mark.asyncio
+async def test_domain_exception_handlers_include_request_id(
+    monkeypatch: pytest.MonkeyPatch, error: Exception, status_code: int
+) -> None:
+    monkeypatch.setattr("support_copilot_service.main.setup_logging", MagicMock())
+    app = create_app(_settings())
+
+    @app.get("/raise")
+    async def raise_domain_error() -> None:
+        raise error
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        response = await client.get("/raise", headers={"X-Request-ID": "request-456"})
+
+    assert response.status_code == status_code
+    assert response.json() == {
+        "error": str(error),
+        "request_id": "request-456",
+    }
+    assert response.headers["X-Request-ID"] == "request-456"
+
+
+@pytest.mark.asyncio
+async def test_unhandled_exception_returns_generic_response_and_is_logged(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr("support_copilot_service.main.setup_logging", MagicMock())
+    app = create_app(_settings())
+
+    @app.get("/raise")
+    async def raise_unhandled_error() -> None:
+        raise RuntimeError("sensitive SQL failure details")
+
+    caplog.set_level(logging.ERROR, logger="support_copilot_service.main")
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://test",
+    ) as client:
+        response = await client.get("/raise", headers={"X-Request-ID": "request-789"})
+
+    assert response.status_code == 500
+    assert response.json() == {
+        "error": "Internal server error",
+        "request_id": "request-789",
+    }
+    assert response.headers["X-Request-ID"] == "request-789"
+    error_records = [
+        record
+        for record in caplog.records
+        if record.name == "support_copilot_service.main"
+        and record.message == "unhandled_exception"
+    ]
+    assert len(error_records) == 1
+    assert error_records[0].exc_info is not None
