@@ -24,7 +24,7 @@ class TicketService:
         self._ticket_repo = ticket_repo
         self._refund_approval_threshold = refund_approval_threshold
 
-    def open_ticket(self, req: CreateTicketRequest) -> TicketResponse:
+    async def open_ticket(self, req: CreateTicketRequest) -> TicketResponse:
         ticket_id = f"TKT-{uuid4().hex[:8].upper()}"
         status: TicketStatus
 
@@ -52,7 +52,7 @@ class TicketService:
             internal_notes=(note,),
             created_at=datetime.now(UTC),
         )
-        saved = self._ticket_repo.save(ticket)
+        saved = await self._ticket_repo.save(ticket)
 
         logger.info(
             "ticket_created",
@@ -73,8 +73,8 @@ class TicketService:
             created_at=saved.created_at,
         )
 
-    def get_ticket(self, ticket_id: str, tenant_id: str) -> TicketResponse:
-        ticket = self._ticket_repo.get(ticket_id, tenant_id)
+    async def get_ticket(self, ticket_id: str, tenant_id: str) -> TicketResponse:
+        ticket = await self._ticket_repo.get(ticket_id, tenant_id)
         if ticket is None:
             raise TicketNotFoundError(f"Ticket {ticket_id} not found")
 

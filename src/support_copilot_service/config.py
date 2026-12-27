@@ -11,6 +11,7 @@ class AppSettings(BaseSettings):
 
     app_env: Literal["local", "staging", "prod"] = "local"
     log_level: str = "INFO"
+    database_url: str
     refund_approval_threshold: Decimal = Decimal("1000.00")
     llm_api_key: SecretStr
 

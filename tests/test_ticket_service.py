@@ -19,7 +19,7 @@ from support_copilot_service.services.ticket_service import TicketService
         (Decimal("100.01"), "needs_approval"),
     ],
 )
-def test_open_ticket_routes_refund_by_threshold(
+async def test_open_ticket_routes_refund_by_threshold(
     amount: Decimal, expected_status: str
 ) -> None:
     service = TicketService(
@@ -33,14 +33,14 @@ def test_open_ticket_routes_refund_by_threshold(
         requested_refund_amount=amount,
     )
 
-    response = service.open_ticket(request)
+    response = await service.open_ticket(request)
 
     assert response.status == expected_status
 
 
-def test_get_ticket_hides_tickets_from_other_tenants() -> None:
+async def test_get_ticket_hides_tickets_from_other_tenants() -> None:
     service = TicketService(InMemoryTicketRepository(), Decimal("100.00"))
-    response = service.open_ticket(
+    response = await service.open_ticket(
         CreateTicketRequest(
             order_id="ORD-4821",
             tenant_id="tenant-1",
@@ -49,7 +49,30 @@ def test_get_ticket_hides_tickets_from_other_tenants() -> None:
     )
 
     with pytest.raises(TicketNotFoundError):
-        service.get_ticket(response.ticket_id, tenant_id="tenant-2")
+        await service.get_ticket(response.ticket_id, tenant_id="tenant-2")
+
+
+async def test_in_memory_repository_lists_tickets_by_tenant() -> None:
+    repo = InMemoryTicketRepository()
+    service = TicketService(repo, Decimal("100.00"))
+    tenant_ticket = await service.open_ticket(
+        CreateTicketRequest(
+            order_id="ORD-4821",
+            tenant_id="tenant-1",
+            customer_message="Please review my refund request",
+        )
+    )
+    await service.open_ticket(
+        CreateTicketRequest(
+            order_id="ORD-4822",
+            tenant_id="tenant-2",
+            customer_message="Please review my refund request",
+        )
+    )
+
+    tickets = await repo.list_by_tenant("tenant-1")
+
+    assert [ticket.ticket_id for ticket in tickets] == [tenant_ticket.ticket_id]
 
 
 def test_json_formatter_serializes_structured_decimal_context() -> None:
