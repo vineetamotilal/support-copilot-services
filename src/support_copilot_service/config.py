@@ -14,6 +14,10 @@ class AppSettings(BaseSettings):
     database_url: str
     refund_approval_threshold: Decimal = Decimal("1000.00")
     llm_api_key: SecretStr
+    llm_base_url: str
+    llm_model: str
+    llm_timeout_seconds: float = 15.0
+    llm_max_attempts: int = 3
 
 
 @lru_cache

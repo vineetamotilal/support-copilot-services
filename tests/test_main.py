@@ -12,6 +12,11 @@ from support_copilot_service.config import AppSettings
 from support_copilot_service.db import get_db_pool
 from support_copilot_service.exceptions import (
     InvalidRefundRequestError,
+    LLMRateLimitError,
+    LLMSchemaValidationError,
+    LLMServiceError,
+    LLMTimeoutError,
+    LLMUpstreamError,
     OrderNotFoundError,
     SupportCopilotError,
     TicketNotFoundError,
@@ -24,6 +29,8 @@ def _settings() -> AppSettings:
     return AppSettings(
         database_url="postgresql://user:password@localhost:5432/support_copilot",
         llm_api_key=SecretStr("test-key"),
+        llm_base_url="https://llm.example.com/v1",
+        llm_model="test-model",
         _env_file=None,
     )
 
@@ -135,6 +142,57 @@ async def test_domain_exception_handlers_include_request_id(
         "request_id": "request-456",
     }
     assert response.headers["X-Request-ID"] == "request-456"
+
+
+@pytest.mark.parametrize(
+    ("error", "status_code", "safe_message"),
+    [
+        (
+            LLMRateLimitError("Authorization: Bearer sensitive-key"),
+            429,
+            "LLM provider rate limit exceeded",
+        ),
+        (
+            LLMTimeoutError("provider response included sensitive details"),
+            504,
+            "LLM provider timed out",
+        ),
+        (LLMUpstreamError("raw provider error"), 502, "LLM provider error"),
+        (
+            LLMSchemaValidationError("raw invalid response"),
+            502,
+            "LLM provider returned an invalid response",
+        ),
+        (LLMServiceError("raw service error"), 502, "LLM service error"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_llm_exception_handlers_return_safe_responses(
+    monkeypatch: pytest.MonkeyPatch,
+    error: LLMServiceError,
+    status_code: int,
+    safe_message: str,
+) -> None:
+    monkeypatch.setattr("support_copilot_service.main.setup_logging", MagicMock())
+    app = create_app(_settings())
+
+    @app.get("/raise")
+    async def raise_llm_error() -> None:
+        raise error
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        response = await client.get("/raise", headers={"X-Request-ID": "llm-request"})
+
+    assert response.status_code == status_code
+    assert response.json() == {
+        "error": safe_message,
+        "request_id": "llm-request",
+    }
+    assert "sensitive" not in response.text
+    assert "raw " not in response.text
+    assert "Authorization" not in response.text
 
 
 @pytest.mark.asyncio

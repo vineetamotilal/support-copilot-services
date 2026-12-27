@@ -13,6 +13,11 @@ from .api.routes import router
 from .config import AppSettings, get_settings
 from .exceptions import (
     InvalidRefundRequestError,
+    LLMRateLimitError,
+    LLMSchemaValidationError,
+    LLMServiceError,
+    LLMTimeoutError,
+    LLMUpstreamError,
     OrderNotFoundError,
     SupportCopilotError,
     TicketNotFoundError,
@@ -43,6 +48,46 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     app = FastAPI(lifespan=lifespan)
     app.state.settings = settings
     app.include_router(router)
+
+    def llm_error_response(
+        request: Request, status_code: int, message: str
+    ) -> JSONResponse:
+        request_id = request.state.request_id
+        return JSONResponse(
+            status_code=status_code,
+            content={"error": message, "request_id": request_id},
+            headers={"X-Request-ID": request_id},
+        )
+
+    @app.exception_handler(LLMRateLimitError)
+    async def llm_rate_limit_handler(
+        request: Request, exc: LLMRateLimitError
+    ) -> JSONResponse:
+        return llm_error_response(request, 429, "LLM provider rate limit exceeded")
+
+    @app.exception_handler(LLMTimeoutError)
+    async def llm_timeout_handler(
+        request: Request, exc: LLMTimeoutError
+    ) -> JSONResponse:
+        return llm_error_response(request, 504, "LLM provider timed out")
+
+    @app.exception_handler(LLMUpstreamError)
+    async def llm_upstream_handler(
+        request: Request, exc: LLMUpstreamError
+    ) -> JSONResponse:
+        return llm_error_response(request, 502, "LLM provider error")
+
+    @app.exception_handler(LLMSchemaValidationError)
+    async def llm_schema_validation_handler(
+        request: Request, exc: LLMSchemaValidationError
+    ) -> JSONResponse:
+        return llm_error_response(request, 502, "LLM provider returned an invalid response")
+
+    @app.exception_handler(LLMServiceError)
+    async def llm_service_handler(
+        request: Request, exc: LLMServiceError
+    ) -> JSONResponse:
+        return llm_error_response(request, 502, "LLM service error")
 
     @app.exception_handler(TicketNotFoundError)
     @app.exception_handler(OrderNotFoundError)

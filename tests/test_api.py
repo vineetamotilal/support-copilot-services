@@ -18,6 +18,8 @@ def _app_with_memory_repository(
     app_settings = AppSettings(
         database_url="postgresql://user:password@localhost:5432/support_copilot",
         llm_api_key=SecretStr("test-key"),
+        llm_base_url="https://llm.example.com/v1",
+        llm_model="test-model",
         _env_file=None,
     )
     app = create_app(app_settings)
