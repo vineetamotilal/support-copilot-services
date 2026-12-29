@@ -1,0 +1,5 @@
+# ACME Damaged Goods
+
+Photographic evidence for damaged goods must be submitted within 48 hours.
+Approve a replacement when the damage is reported under POL-DAMAGED-14.
+Escalate repeat damage for SKU-PRO-900 to Tier 2.
