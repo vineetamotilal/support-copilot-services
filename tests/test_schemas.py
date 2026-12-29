@@ -10,10 +10,43 @@ from support_copilot_service.schemas.llm import (
     TicketExtraction,
 )
 from support_copilot_service.schemas.orders import Order
+from support_copilot_service.schemas.retrieval import DocumentChunk, SearchResult
 from support_copilot_service.schemas.tickets import (
     CreateTicketRequest,
     TicketResponse,
 )
+
+
+def test_document_chunk_and_search_result_are_frozen() -> None:
+    chunk = DocumentChunk(
+        chunk_id="chunk-1",
+        doc_id="doc-1",
+        tenant_id="tenant-1",
+        source_path="policies/return.md",
+        section_heading="Return Window",
+        content="Returns are accepted within 14 days.",
+        content_hash="hash-1",
+        metadata={"language": "en"},
+    )
+    result = SearchResult(
+        chunk_id=chunk.chunk_id,
+        doc_id=chunk.doc_id,
+        tenant_id=chunk.tenant_id,
+        source_path=chunk.source_path,
+        section_heading=chunk.section_heading,
+        content=chunk.content,
+        cosine_distance=0.15,
+        vector_rank=1,
+        lexical_rank=2,
+        rrf_score=0.032,
+        match_source="both",
+    )
+
+    assert result.chunk_id == chunk.chunk_id
+    with pytest.raises(ValidationError):
+        chunk.content = "changed"
+    with pytest.raises(ValidationError):
+        result.match_source = "other"
 
 
 def test_ticket_classification_validates_and_is_frozen() -> None:
