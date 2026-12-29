@@ -28,6 +28,7 @@ def _settings(max_attempts: int = 2) -> AppSettings:
         llm_base_url="https://llm.example.com/v1",
         llm_model="test-model",
         llm_max_attempts=max_attempts,
+        embedding_model="test-embedding-model",
         _env_file=None,
     )
 

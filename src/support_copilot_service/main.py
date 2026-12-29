@@ -11,6 +11,7 @@ from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
 from .api.routes import router
+from .clients.embedding_client import OpenAICompatibleEmbeddingClient
 from .clients.llm_client import OpenAICompatibleLLMClient
 from .config import AppSettings, get_settings
 from .exceptions import (
@@ -45,6 +46,9 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         ) as http_client:
             app.state.llm_http_client = http_client
             app.state.llm_client = OpenAICompatibleLLMClient(http_client, settings)
+            app.state.embedding_client = OpenAICompatibleEmbeddingClient(
+                http_client, settings
+            )
             try:
                 await pool.open()
                 app.state.db_pool = pool

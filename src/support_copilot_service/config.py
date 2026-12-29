@@ -18,6 +18,8 @@ class AppSettings(BaseSettings):
     llm_model: str
     llm_timeout_seconds: float = 15.0
     llm_max_attempts: int = Field(default=3, ge=1)
+    embedding_model: str
+    embedding_dimensions: int = Field(default=1536, gt=0)
 
 
 @lru_cache

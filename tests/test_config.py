@@ -14,6 +14,7 @@ def test_unknown_environment_variable_is_ignored(
     monkeypatch.setenv("LLM_API_KEY", "test-api-key")
     monkeypatch.setenv("LLM_BASE_URL", "https://llm.example.com/v1")
     monkeypatch.setenv("LLM_MODEL", "test-model")
+    monkeypatch.setenv("EMBEDDING_MODEL", "test-embedding-model")
     monkeypatch.setenv("RANDOM_EXTRA", "x")
 
     settings = AppSettings(_env_file=None)
@@ -27,6 +28,8 @@ def test_unknown_environment_variable_is_ignored(
     assert settings.llm_model == "test-model"
     assert settings.llm_timeout_seconds == 15.0
     assert settings.llm_max_attempts == 3
+    assert settings.embedding_model == "test-embedding-model"
+    assert settings.embedding_dimensions == 1536
 
 
 def test_missing_llm_api_key_raises_validation_error(
@@ -38,6 +41,7 @@ def test_missing_llm_api_key_raises_validation_error(
     )
     monkeypatch.setenv("LLM_BASE_URL", "https://llm.example.com/v1")
     monkeypatch.setenv("LLM_MODEL", "test-model")
+    monkeypatch.setenv("EMBEDDING_MODEL", "test-embedding-model")
     monkeypatch.delenv("LLM_API_KEY", raising=False)
 
     with pytest.raises(ValidationError):
@@ -51,6 +55,7 @@ def test_missing_database_url_raises_validation_error(
     monkeypatch.setenv("LLM_API_KEY", "test-api-key")
     monkeypatch.setenv("LLM_BASE_URL", "https://llm.example.com/v1")
     monkeypatch.setenv("LLM_MODEL", "test-model")
+    monkeypatch.setenv("EMBEDDING_MODEL", "test-embedding-model")
 
     with pytest.raises(ValidationError):
         AppSettings(_env_file=None)
@@ -67,6 +72,7 @@ def test_missing_llm_configuration_raises_validation_error(
     monkeypatch.setenv("LLM_API_KEY", "test-api-key")
     monkeypatch.setenv("LLM_BASE_URL", "https://llm.example.com/v1")
     monkeypatch.setenv("LLM_MODEL", "test-model")
+    monkeypatch.setenv("EMBEDDING_MODEL", "test-embedding-model")
     monkeypatch.delenv(variable, raising=False)
 
     with pytest.raises(ValidationError):
@@ -83,6 +89,7 @@ def test_llm_timeout_and_attempts_can_be_configured(
     monkeypatch.setenv("LLM_API_KEY", "test-api-key")
     monkeypatch.setenv("LLM_BASE_URL", "https://llm.example.com/v1")
     monkeypatch.setenv("LLM_MODEL", "test-model")
+    monkeypatch.setenv("EMBEDDING_MODEL", "test-embedding-model")
     monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "2.5")
     monkeypatch.setenv("LLM_MAX_ATTEMPTS", "5")
 

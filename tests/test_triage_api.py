@@ -26,6 +26,7 @@ def _app_with_fake_llm(
         llm_api_key=SecretStr(_API_KEY),
         llm_base_url="https://llm.example.com/v1",
         llm_model="test-model",
+        embedding_model="test-embedding-model",
         _env_file=None,
     )
     app = create_app(settings)

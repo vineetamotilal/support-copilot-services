@@ -8,6 +8,9 @@ import pytest
 from psycopg.rows import dict_row
 from pydantic import SecretStr
 
+from support_copilot_service.clients.embedding_client import (
+    OpenAICompatibleEmbeddingClient,
+)
 from support_copilot_service.clients.llm_client import OpenAICompatibleLLMClient
 from support_copilot_service.config import AppSettings
 from support_copilot_service.db import get_db_pool
@@ -32,6 +35,7 @@ def _settings() -> AppSettings:
         llm_api_key=SecretStr("test-key"),
         llm_base_url="https://llm.example.com/v1",
         llm_model="test-model",
+        embedding_model="test-embedding-model",
         _env_file=None,
     )
 
@@ -55,6 +59,8 @@ async def test_lifespan_opens_and_closes_pool(
         http_client = app.state.llm_http_client
         assert isinstance(app.state.llm_client, OpenAICompatibleLLMClient)
         assert app.state.llm_client._http_client is http_client
+        assert isinstance(app.state.embedding_client, OpenAICompatibleEmbeddingClient)
+        assert app.state.embedding_client._http_client is http_client
         assert http_client.timeout.read == settings.llm_timeout_seconds
 
     pool_factory.assert_called_once_with(

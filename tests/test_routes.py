@@ -22,6 +22,7 @@ def _settings() -> AppSettings:
         llm_api_key=SecretStr("test-key"),
         llm_base_url="https://llm.example.com/v1",
         llm_model="test-model",
+        embedding_model="test-embedding-model",
         _env_file=None,
     )
 
