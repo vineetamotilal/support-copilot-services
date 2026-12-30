@@ -58,6 +58,32 @@ def test_chunk_markdown_splits_long_sections_and_uses_overlap() -> None:
     assert all(len(chunk.content) <= 80 for chunk in chunks)
 
 
+def test_chunk_markdown_preserves_heading_across_split_chunks() -> None:
+    chunks = chunk_markdown(
+        "# Damaged Goods\n\n" + " ".join(f"word{i}" for i in range(40)),
+        doc_id="policy-heading",
+        tenant_id="acme",
+        source_path="damaged.md",
+        max_chars=60,
+        overlap_chars=10,
+    )
+
+    assert len(chunks) > 1
+    assert {chunk.section_heading for chunk in chunks} == {"Damaged Goods"}
+
+
+def test_chunk_markdown_skips_whitespace_only_sections() -> None:
+    chunks = chunk_markdown(
+        "# Empty Section\n\n   \n\n## Populated\n\nPolicy text.",
+        doc_id="policy-empty",
+        tenant_id="acme",
+        source_path="empty.md",
+    )
+
+    assert [chunk.section_heading for chunk in chunks] == ["Populated"]
+    assert [chunk.content for chunk in chunks] == ["Policy text."]
+
+
 def test_chunk_markdown_rejects_invalid_limits() -> None:
     with pytest.raises(ValueError):
         chunk_markdown("text", doc_id="doc", tenant_id="tenant", source_path="x.md", max_chars=0)
@@ -99,3 +125,7 @@ def test_extract_identifiers(query: str, expected: list[str]) -> None:
 
 def test_extract_identifiers_deduplicates_codes() -> None:
     assert extract_identifiers("ERR-REFUND-409 ERR-REFUND-409") == ["ERR-REFUND-409"]
+
+
+def test_extract_identifiers_does_not_match_normal_lowercase_words() -> None:
+    assert extract_identifiers("refund damaged customer ord 4821") == []

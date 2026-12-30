@@ -33,6 +33,7 @@ async def _embed(
     *,
     settings: AppSettings | None = None,
     batch_size: int = 32,
+    texts: list[str] | None = None,
 ) -> list[list[float]]:
     async with httpx.AsyncClient(
         transport=httpx.MockTransport(handler), timeout=1.0
@@ -40,7 +41,7 @@ async def _embed(
         client = OpenAICompatibleEmbeddingClient(
             http_client, settings or _settings(), batch_size=batch_size
         )
-        return await client.embed_texts(["one", "two"])
+        return await client.embed_texts(texts or ["one", "two"])
 
 
 @pytest.mark.asyncio
@@ -83,6 +84,32 @@ async def test_embed_texts_sorts_response_by_index() -> None:
     vectors = await _embed(handler)
 
     assert vectors == [[0.1, 0.2, 0.3], [0.2, 0.3, 0.4]]
+
+
+@pytest.mark.asyncio
+async def test_embed_texts_batches_70_inputs_into_32_32_6() -> None:
+    batches: list[int] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        batches.append(len(body["input"]))
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"index": index, "embedding": [0.1, 0.2, 0.3]}
+                    for index in range(len(body["input"]))
+                ]
+            },
+        )
+
+    vectors = await _embed(
+        handler,
+        texts=[f"text-{index}" for index in range(70)],
+    )
+
+    assert batches == [32, 32, 6]
+    assert len(vectors) == 70
 
 
 @pytest.mark.asyncio
